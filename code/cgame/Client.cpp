@@ -120,23 +120,6 @@ void Client::PreDraw2D()
 	static float waterFade = 0.0f;
 	float waterFadeTarget = 0.0f;
 
-	// with cg_viewsize < 100 nothing else draws outside the 3D view, so old frames would stay there
-	if ( cg.refdef.width < cgs.glconfig.vidWidth || cg.refdef.height < cgs.glconfig.vidHeight )
-	{
-		float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		int top = cg.refdef.y;
-		int bottom = cg.refdef.y + cg.refdef.height;
-		int left = cg.refdef.x;
-		int right = cg.refdef.x + cg.refdef.width;
-
-		trap_R_SetColor( black );
-		trap_R_DrawStretchPic( 0, 0, cgs.glconfig.vidWidth, top, 0, 0, 0, 0, cgs.media.whiteShader );
-		trap_R_DrawStretchPic( 0, bottom, cgs.glconfig.vidWidth, cgs.glconfig.vidHeight - bottom, 0, 0, 0, 0, cgs.media.whiteShader );
-		trap_R_DrawStretchPic( 0, top, left, cg.refdef.height, 0, 0, 0, 0, cgs.media.whiteShader );
-		trap_R_DrawStretchPic( right, top, cgs.glconfig.vidWidth - right, cg.refdef.height, 0, 0, 0, 0, cgs.media.whiteShader );
-		trap_R_SetColor( nullptr );
-	}
-
 	if ( view->IsInWater() )
 	{
 		waterFadeTarget = 1.0f;
@@ -159,7 +142,6 @@ void Client::PreDraw2D()
 		};
 		
 		trap_R_SetColor( waterColour );
-		// the overlay must cover the 3D view, which is offset when cg_viewsize < 100
 		trap_R_DrawStretchPic( cg.refdef.x, cg.refdef.y, cg.refdef.width, cg.refdef.height,
 							   0.0f + xofs, 0.0f + yofs, 1.0f + xofs, 1.0f + yofs,
 							   waterShader );

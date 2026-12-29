@@ -23,6 +23,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include <stdlib.h>
 #include <stdio.h>
 
+#ifdef _WIN32
+// bundled SDL 2.0.8 can't name the default output, so ask Windows
+#	define NOMINMAX
+#	include <windows.h>
+#	include <mmdeviceapi.h>
+#endif
+
 #ifdef USE_LOCAL_HEADERS
 #	include "SDL.h"
 #else
@@ -178,6 +185,49 @@ static void SNDDMA_PrintAudiospec(const char *str, const SDL_AudioSpec *spec)
 	Com_Printf( "  Channels: %d\n", (int) spec->channels );
 }
 
+#ifdef _WIN32
+/*
+===============
+SNDDMA_PrintDefaultDevice
+
+SDL_OpenAudioDevice(NULL) plays on the Windows default output, print which one that is
+===============
+*/
+static void SNDDMA_PrintDefaultDevice( void )
+{
+	// PKEY_Device_FriendlyName, spelled out to avoid the initguid header dance
+	static const PROPERTYKEY friendlyName =
+		{ { 0xa45c254e, 0xdf1c, 0x4efd, { 0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0 } }, 14 };
+
+	HRESULT com = CoInitializeEx( NULL, COINIT_MULTITHREADED );
+	IMMDeviceEnumerator *enumerator = NULL;
+	IMMDevice *device = NULL;
+	IPropertyStore *properties = NULL;
+	PROPVARIANT value;
+	char name[256] = "";
+
+	PropVariantInit( &value );
+
+	if ( SUCCEEDED( CoCreateInstance( __uuidof( MMDeviceEnumerator ), NULL, CLSCTX_ALL,
+			__uuidof( IMMDeviceEnumerator ), (void **)&enumerator ) )
+		&& SUCCEEDED( enumerator->GetDefaultAudioEndpoint( eRender, eConsole, &device ) )
+		&& SUCCEEDED( device->OpenPropertyStore( STGM_READ, &properties ) )
+		&& SUCCEEDED( properties->GetValue( friendlyName, &value ) )
+		&& value.vt == VT_LPWSTR )
+	{
+		WideCharToMultiByte( CP_ACP, 0, value.pwszVal, -1, name, sizeof( name ) - 1, NULL, NULL );
+	}
+
+	Com_Printf( "Audio output (system default): %s\n", name[0] ? name : "none found" );
+
+	PropVariantClear( &value );
+	if ( properties ) properties->Release();
+	if ( device ) device->Release();
+	if ( enumerator ) enumerator->Release();
+	if ( SUCCEEDED( com ) ) CoUninitialize();
+}
+#endif
+
 /*
 ===============
 SNDDMA_Init
@@ -251,6 +301,9 @@ qboolean SNDDMA_Init(void)
 		return qfalse;
 	}
 
+#ifdef _WIN32
+	SNDDMA_PrintDefaultDevice();
+#endif
 	SNDDMA_PrintAudiospec("SDL_AudioSpec", &obtained);
 
 	// dma.samples needs to be big, or id's mixer will just refuse to
